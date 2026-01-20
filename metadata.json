@@ -1,7 +1,0 @@
-{
-  "name": "Mokila Gram Panchayat",
-  "description": "A comprehensive digital platform for village administration, community engagement, and government scheme accessibility.",
-  "requestFramePermissions": [
-    "camera"
-  ]
-}

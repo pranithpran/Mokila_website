@@ -54,7 +54,7 @@ import {
   saveHeroContent, getHeroContent,
   saveWardMember, getWardMembers, deleteWardMember,
   uploadImage
-} from './firebase';
+} from './local-db';
 
 // --- Utilities ---
 

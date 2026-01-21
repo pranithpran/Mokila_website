@@ -1,76 +1,44 @@
 import { WardMember, Sarpanch, Post, DailyPost, GalleryItem, ForumMessage, UserRequest, ApprovedUser, VillageStats, HeroContent, SiteConfig, VideoItem } from './types';
 
-// Local storage keys
-const STORAGE_KEYS = {
-  posts: 'posts',
-  sarpanchs: 'sarpanchs',
-  dailyPosts: 'dailyPosts',
-  gallery: 'gallery',
-  forum: 'forum',
-  userRequests: 'userRequests',
-  approvedUsers: 'approvedUsers',
-  wardMembers: 'wardMembers',
-  videos: 'videos',
-  villageStats: 'villageStats',
-  heroContent: 'heroContent',
-  siteConfig: 'siteConfig'
-};
+const API_BASE = '/api';
 
-// Generic local storage functions
-const getFromStorage = <T>(key: string): T[] => {
-  try {
-    const data = localStorage.getItem(key);
-    return data ? JSON.parse(data) : [];
-  } catch (error) {
-    console.error(`Error getting from localStorage ${key}:`, error);
-    return [];
+// Generic API functions
+const apiCall = async (endpoint: string, options?: RequestInit) => {
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...options?.headers,
+    },
+    ...options,
+  });
+  if (!response.ok) {
+    throw new Error(`API call failed: ${response.statusText}`);
   }
+  return response.json();
 };
 
-const saveToStorage = <T>(key: string, data: T[]) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-  } catch (error) {
-    console.error(`Error saving to localStorage ${key}:`, error);
-  }
-};
-
-const addToStorage = <T extends { id: string }>(key: string, item: T): string => {
-  const items = getFromStorage<T>(key);
-  items.push(item);
-  saveToStorage(key, items);
-  return item.id;
-};
-
-const updateInStorage = <T extends { id: string }>(key: string, id: string, updates: Partial<T>) => {
-  const items = getFromStorage<T>(key);
-  const index = items.findIndex(item => item.id === id);
-  if (index !== -1) {
-    items[index] = { ...items[index], ...updates };
-    saveToStorage(key, items);
-  }
-};
-
-const deleteFromStorage = <T extends { id: string }>(key: string, id: string) => {
-  const items = getFromStorage<T>(key);
-  const filtered = items.filter(item => item.id !== id);
-  saveToStorage(key, filtered);
-};
-
-// Image upload function (returns base64)
+// Image upload function
 export const uploadImage = async (base64Data: string, fileName: string): Promise<string> => {
-  // Always return base64 for local storage
+  // For now, return base64, but could upload to server
   return base64Data;
 };
 
-// Video upload function (stores in IndexedDB)
+// Video upload function
 export const uploadVideo = async (file: File): Promise<string> => {
-  // Store in IndexedDB for persistence
-  const videoId = `video_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  await storeVideoBlob(videoId, file, { originalName: file.name, size: file.size, type: file.type });
+  const formData = new FormData();
+  formData.append('file', file);
 
-  // Return a special URL that we can resolve later
-  return `indexeddb://${videoId}`;
+  const response = await fetch(`${API_BASE}/upload`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw new Error('Upload failed');
+  }
+
+  const result = await response.json();
+  return result.url;
 };
 
 // Function to resolve video URLs
@@ -157,174 +125,245 @@ const getVideoBlob = async (id: string): Promise<{ blob: Blob; metadata: any } |
 
 // Posts functions
 export const savePost = async (post: Post) => {
-  return addToStorage(STORAGE_KEYS.posts, post);
+  const result = await apiCall('/posts', {
+    method: 'POST',
+    body: JSON.stringify(post),
+  });
+  return result.id;
 };
 
 export const getPosts = async (): Promise<Post[]> => {
-  return getFromStorage<Post>(STORAGE_KEYS.posts);
+  return await apiCall('/posts');
 };
 
 export const updatePost = async (id: string, post: Partial<Post>) => {
-  updateInStorage<Post>(STORAGE_KEYS.posts, id, post);
+  await apiCall(`/posts/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(post),
+  });
 };
 
 export const deletePost = async (id: string) => {
-  deleteFromStorage<Post>(STORAGE_KEYS.posts, id);
+  await apiCall(`/posts/${id}`, {
+    method: 'DELETE',
+  });
 };
 
 // Sarpanchs functions
 export const saveSarpanch = async (sarpanch: Sarpanch) => {
-  return addToStorage(STORAGE_KEYS.sarpanchs, sarpanch);
+  const result = await apiCall('/sarpanchs', {
+    method: 'POST',
+    body: JSON.stringify(sarpanch),
+  });
+  return result.id;
 };
 
 export const getSarpanchs = async (): Promise<Sarpanch[]> => {
-  return getFromStorage<Sarpanch>(STORAGE_KEYS.sarpanchs);
+  return await apiCall('/sarpanchs');
 };
 
 export const updateSarpanch = async (id: string, sarpanch: Partial<Sarpanch>) => {
-  updateInStorage<Sarpanch>(STORAGE_KEYS.sarpanchs, id, sarpanch);
+  await apiCall(`/sarpanchs/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(sarpanch),
+  });
 };
 
 export const deleteSarpanch = async (id: string) => {
-  deleteFromStorage<Sarpanch>(STORAGE_KEYS.sarpanchs, id);
+  await apiCall(`/sarpanchs/${id}`, {
+    method: 'DELETE',
+  });
 };
 
 // Daily Posts functions
 export const saveDailyPost = async (post: DailyPost) => {
-  return addToStorage(STORAGE_KEYS.dailyPosts, post);
+  const result = await apiCall('/daily-posts', {
+    method: 'POST',
+    body: JSON.stringify(post),
+  });
+  return result.id;
 };
 
 export const getDailyPosts = async (): Promise<DailyPost[]> => {
-  return getFromStorage<DailyPost>(STORAGE_KEYS.dailyPosts);
+  return await apiCall('/daily-posts');
 };
 
 export const updateDailyPost = async (id: string, post: Partial<DailyPost>) => {
-  updateInStorage<DailyPost>(STORAGE_KEYS.dailyPosts, id, post);
+  await apiCall(`/daily-posts/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(post),
+  });
 };
 
 export const deleteDailyPost = async (id: string) => {
-  deleteFromStorage<DailyPost>(STORAGE_KEYS.dailyPosts, id);
+  await apiCall(`/daily-posts/${id}`, {
+    method: 'DELETE',
+  });
 };
 
 // Gallery functions
 export const saveGalleryItem = async (item: GalleryItem) => {
-  return addToStorage(STORAGE_KEYS.gallery, item);
+  const result = await apiCall('/gallery', {
+    method: 'POST',
+    body: JSON.stringify(item),
+  });
+  return result.id;
 };
 
 export const getGallery = async (): Promise<GalleryItem[]> => {
-  return getFromStorage<GalleryItem>(STORAGE_KEYS.gallery);
+  return await apiCall('/gallery');
 };
 
 export const deleteGalleryItem = async (id: string) => {
-  deleteFromStorage<GalleryItem>(STORAGE_KEYS.gallery, id);
+  await apiCall(`/gallery/${id}`, {
+    method: 'DELETE',
+  });
 };
 
 // Forum functions
 export const saveForumMessage = async (message: ForumMessage) => {
-  return addToStorage(STORAGE_KEYS.forum, message);
+  const result = await apiCall('/forum', {
+    method: 'POST',
+    body: JSON.stringify(message),
+  });
+  return result.id;
 };
 
 export const getForumMessages = async (): Promise<ForumMessage[]> => {
-  return getFromStorage<ForumMessage>(STORAGE_KEYS.forum);
+  return await apiCall('/forum');
 };
 
 export const updateForumMessage = async (id: string, message: Partial<ForumMessage>) => {
-  updateInStorage<ForumMessage>(STORAGE_KEYS.forum, id, message);
+  await apiCall(`/forum/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(message),
+  });
 };
 
 // User Requests functions
 export const saveUserRequest = async (request: UserRequest) => {
-  return addToStorage(STORAGE_KEYS.userRequests, request);
+  const result = await apiCall('/user-requests', {
+    method: 'POST',
+    body: JSON.stringify(request),
+  });
+  return result.id;
 };
 
 export const getUserRequests = async (): Promise<UserRequest[]> => {
-  return getFromStorage<UserRequest>(STORAGE_KEYS.userRequests);
+  return await apiCall('/user-requests');
 };
 
 export const updateUserRequest = async (id: string, request: Partial<UserRequest>) => {
-  updateInStorage<UserRequest>(STORAGE_KEYS.userRequests, id, request);
+  await apiCall(`/user-requests/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(request),
+  });
 };
 
 // Approved Users functions
 export const saveApprovedUser = async (user: ApprovedUser) => {
-  return addToStorage(STORAGE_KEYS.approvedUsers, user);
+  const result = await apiCall('/approved-users', {
+    method: 'POST',
+    body: JSON.stringify(user),
+  });
+  return result.id;
 };
 
 export const getApprovedUsers = async (): Promise<ApprovedUser[]> => {
-  return getFromStorage<ApprovedUser>(STORAGE_KEYS.approvedUsers);
+  return await apiCall('/approved-users');
 };
 
 export const deleteApprovedUser = async (id: string) => {
-  deleteFromStorage<ApprovedUser>(STORAGE_KEYS.approvedUsers, id);
+  await apiCall(`/approved-users/${id}`, {
+    method: 'DELETE',
+  });
 };
 
 // Ward Members functions
 export const saveWardMember = async (member: WardMember) => {
-  return addToStorage(STORAGE_KEYS.wardMembers, member);
+  const result = await apiCall('/ward-members', {
+    method: 'POST',
+    body: JSON.stringify(member),
+  });
+  return result.id;
 };
 
 export const getWardMembers = async (): Promise<WardMember[]> => {
-  return getFromStorage<WardMember>(STORAGE_KEYS.wardMembers);
+  return await apiCall('/ward-members');
 };
 
 export const deleteWardMember = async (id: string) => {
-  deleteFromStorage<WardMember>(STORAGE_KEYS.wardMembers, id);
+  await apiCall(`/ward-members/${id}`, {
+    method: 'DELETE',
+  });
 };
 
 // Videos functions
 export const saveVideo = async (video: VideoItem) => {
-  return addToStorage(STORAGE_KEYS.videos, video);
+  const result = await apiCall('/videos', {
+    method: 'POST',
+    body: JSON.stringify(video),
+  });
+  return result.id;
 };
 
 export const getVideos = async (): Promise<VideoItem[]> => {
-  return getFromStorage<VideoItem>(STORAGE_KEYS.videos);
+  return await apiCall('/videos');
 };
 
 export const deleteVideo = async (id: string) => {
-  deleteFromStorage<VideoItem>(STORAGE_KEYS.videos, id);
-  // Also delete from IndexedDB
-  try {
-    const db = await openVideoDB();
-    const transaction = db.transaction(['videos'], 'readwrite');
-    const store = transaction.objectStore('videos');
-    await new Promise<void>((resolve, reject) => {
-      const request = store.delete(id);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
-  } catch (error) {
-    console.error('Error deleting video from IndexedDB:', error);
-  }
+  await apiCall(`/videos/${id}`, {
+    method: 'DELETE',
+  });
+  // Also delete from IndexedDB if needed
 };
 
 // Village Stats functions
 export const saveVillageStats = async (stats: VillageStats) => {
-  saveToStorage(STORAGE_KEYS.villageStats, [stats]);
+  await apiCall('/village-stats', {
+    method: 'POST',
+    body: JSON.stringify(stats),
+  });
 };
 
 export const getVillageStats = async (): Promise<VillageStats | null> => {
-  const stats = getFromStorage<VillageStats>(STORAGE_KEYS.villageStats);
-  return stats.length > 0 ? stats[0] : null;
+  try {
+    return await apiCall('/village-stats');
+  } catch {
+    return null;
+  }
 };
 
 // Hero Content functions
 export const saveHeroContent = async (content: HeroContent) => {
-  saveToStorage(STORAGE_KEYS.heroContent, [content]);
+  await apiCall('/hero-content', {
+    method: 'POST',
+    body: JSON.stringify(content),
+  });
 };
 
 export const getHeroContent = async (): Promise<HeroContent | null> => {
-  const content = getFromStorage<HeroContent>(STORAGE_KEYS.heroContent);
-  return content.length > 0 ? content[0] : null;
+  try {
+    return await apiCall('/hero-content');
+  } catch {
+    return null;
+  }
 };
 
 // Site Config functions
 export const saveSiteConfig = async (config: SiteConfig) => {
-  saveToStorage(STORAGE_KEYS.siteConfig, [config]);
+  await apiCall('/site-config', {
+    method: 'POST',
+    body: JSON.stringify(config),
+  });
 };
 
 export const getSiteConfig = async (): Promise<SiteConfig | null> => {
-  const config = getFromStorage<SiteConfig>(STORAGE_KEYS.siteConfig);
-  return config.length > 0 ? config[0] : null;
+  try {
+    return await apiCall('/site-config');
+  } catch {
+    return null;
+  }
 };
 
 // Always return false for Firebase configured
